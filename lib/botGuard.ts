@@ -14,9 +14,11 @@ const BLOCKED_UA = new RegExp(
   [
     // SEO 분석 크롤러
     'AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'BLEXBot', 'DataForSeoBot', 'Barkrowler',
-    'serpstatbot', 'SeekportBot', 'MegaIndex', 'Seznam', 'PetalBot', 'Bytespider',
+    'serpstatbot', 'SeekportBot', 'MegaIndex', 'Seznam', 'PetalBot', 'Bytespider', 'Baiduspider',
     // AI 학습·수집
-    'GPTBot', 'ClaudeBot', 'anthropic-ai', 'CCBot', 'Amazonbot', 'meta-externalagent',
+    // meta-webindexer 는 Meta AI 검색용 수집기(링크 미리보기 facebookexternalhit 와 별개). Vercel 이
+    // '검증된 봇'으로 분류해 AI Bots 차단에 안 걸리고, 하루 8천 회 넘게 글을 훑었다.
+    'GPTBot', 'ClaudeBot', 'anthropic-ai', 'CCBot', 'Amazonbot', 'meta-externalagent', 'meta-webindexer',
     'PerplexityBot', 'ImagesiftBot', 'Diffbot', 'omgili', 'cohere-ai', 'Timpibot',
     // 스크립트 도구
     'python-requests', 'python-urllib', 'aiohttp', 'Go-http-client', 'Scrapy', 'libwww-perl',
@@ -29,8 +31,8 @@ const BLOCKED_UA = new RegExp(
 
 /** robots.txt 에서 막을 AI 수집기(정직한 봇은 robots 만으로도 멈춘다). */
 export const ROBOTS_BLOCKED_AGENTS = [
-  'GPTBot', 'ClaudeBot', 'anthropic-ai', 'CCBot', 'Amazonbot', 'meta-externalagent', 'PerplexityBot',
-  'Bytespider', 'AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'PetalBot', 'BLEXBot', 'DataForSeoBot',
+  'GPTBot', 'ClaudeBot', 'anthropic-ai', 'CCBot', 'Amazonbot', 'meta-externalagent', 'meta-webindexer', 'PerplexityBot',
+  'Bytespider', 'Baiduspider', 'AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'PetalBot', 'BLEXBot', 'DataForSeoBot',
 ]
 
 /** User-Agent 가 비었거나 차단 목록에 있으면 true. */
@@ -120,16 +122,19 @@ export interface CommentInput {
   content?: unknown
   password?: unknown
   [HONEYPOT_FIELD]?: unknown
-  startedAt?: unknown
+  /** 폼을 연 뒤 제출까지 걸린 시간(ms). 브라우저가 자기 시계로 잰 경과 시간이라 서버와 시계가 달라도 맞다. */
+  elapsedMs?: unknown
 }
 
 /**
  * 댓글 본문을 DB 조회 전에 검사. 문제가 있으면 사용자에게 보여 줄 메시지, 봇이면 'bot', 통과면 null.
  */
-export function checkCommentInput(body: CommentInput, now = Date.now()): string | 'bot' | null {
+export function checkCommentInput(body: CommentInput): string | 'bot' | null {
   if (body[HONEYPOT_FIELD]) return 'bot'
-  const startedAt = Number(body.startedAt)
-  if (!Number.isFinite(startedAt) || now - startedAt < MIN_FILL_MS) return 'bot'
+  // 시각(타임스탬프)을 보내 서버 시계와 비교하면, 사용자 PC 시계가 몇 초만 어긋나도
+  // 봇을 놓치거나(늦은 시계) 사람을 막는다(빠른 시계). 그래서 경과 시간만 받는다.
+  const elapsed = Number(body.elapsedMs)
+  if (!Number.isFinite(elapsed) || elapsed < MIN_FILL_MS) return 'bot'
 
   const { author, email, content, password } = body
   if (

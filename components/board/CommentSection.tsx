@@ -80,7 +80,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
       const response = await fetch(`/api/posts/${postId}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, [HONEYPOT_FIELD]: honeypot, startedAt: startedAt.current }),
+        body: JSON.stringify({ ...formData, [HONEYPOT_FIELD]: honeypot, elapsedMs: Date.now() - startedAt.current }),
       })
 
       if (!response.ok) {
