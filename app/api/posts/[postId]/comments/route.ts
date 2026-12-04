@@ -3,6 +3,7 @@ import { revalidateTag } from 'next/cache'
 import { createComment, type Comment } from '@/lib/repositories/comments'
 import { getCachedComments, commentsTag } from '@/lib/cache'
 import { getPostById } from '@/lib/repositories/posts'
+import { checkCommentInput } from '@/lib/botGuard'
 
 /** 공개 응답에는 비밀번호(삭제용)와 작성자 이메일을 싣지 않는다. */
 function toPublic({ id, post_id, author, content, created_at, updated_at }: Comment) {
@@ -42,15 +43,20 @@ export async function POST(
       return NextResponse.json({ error: '유효한 게시물 ID가 아닙니다.' }, { status: 400 })
     }
 
-    const body = await request.json()
-    const { author, email, content, password } = body
-
-    if (!author || !email || !content || !password) {
-      return NextResponse.json(
-        { error: '필수 필드를 모두 입력해주세요.' },
-        { status: 400 }
-      )
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: '잘못된 요청입니다.' }, { status: 400 })
     }
+
+    // DB 를 조회하기 전에 숨김 입력칸·작성 시간·길이를 검사한다(스팸 봇이 DB 를 깨우지 않게).
+    const problem = checkCommentInput(body)
+    if (problem === 'bot') {
+      return NextResponse.json({ error: '댓글을 작성할 수 없습니다.' }, { status: 400 })
+    }
+    if (problem) {
+      return NextResponse.json({ error: problem }, { status: 400 })
+    }
+    const { author, email, content, password } = body as Record<string, string>
 
     // Post 존재 여부 확인
     const post = await getPostById(id)

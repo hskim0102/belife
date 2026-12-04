@@ -1,15 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { formatDate } from '@/lib/utils'
+import { COMMENT_LIMITS, HONEYPOT_FIELD } from '@/lib/botGuard'
 
 interface Comment {
   id: number
   post_id: number
   author: string
-  email: string
   content: string
-  password: string
   created_at: string
   updated_at: string
 }
@@ -31,6 +30,12 @@ export function CommentSection({ postId }: CommentSectionProps) {
     content: '',
     password: '',
   })
+  // 봇 판별용: 숨김 입력칸 값과 폼을 처음 본 시각(서버가 3초 안에 제출하면 거절).
+  const [honeypot, setHoneypot] = useState('')
+  const startedAt = useRef(0)
+  useEffect(() => {
+    startedAt.current = Date.now()
+  }, [])
 
   useEffect(() => {
     fetchComments()
@@ -75,7 +80,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
       const response = await fetch(`/api/posts/${postId}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, [HONEYPOT_FIELD]: honeypot, startedAt: startedAt.current }),
       })
 
       if (!response.ok) {
@@ -136,11 +141,26 @@ export function CommentSection({ postId }: CommentSectionProps) {
         {error && <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded">{error}</div>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* 사람에게는 보이지 않는 입력칸. 값이 들어오면 봇으로 본다. */}
+          <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+            <label>
+              웹사이트
+              <input
+                type="text"
+                name={HONEYPOT_FIELD}
+                tabIndex={-1}
+                autoComplete="off"
+                value={honeypot}
+                onChange={e => setHoneypot(e.target.value)}
+              />
+            </label>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <input
               type="text"
               name="author"
               placeholder="이름"
+              maxLength={COMMENT_LIMITS.author}
               value={formData.author}
               onChange={handleInputChange}
               className="px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-primary"
@@ -150,6 +170,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
               type="email"
               name="email"
               placeholder="이메일"
+              maxLength={COMMENT_LIMITS.email}
               value={formData.email}
               onChange={handleInputChange}
               className="px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-primary"
@@ -159,6 +180,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
           <textarea
             name="content"
             placeholder="댓글을 작성해주세요."
+            maxLength={COMMENT_LIMITS.content}
             value={formData.content}
             onChange={handleInputChange}
             rows={4}
@@ -169,6 +191,7 @@ export function CommentSection({ postId }: CommentSectionProps) {
             type="password"
             name="password"
             placeholder="비밀번호 (댓글 삭제 시 필요)"
+            maxLength={COMMENT_LIMITS.password}
             value={formData.password}
             onChange={handleInputChange}
             className="w-full px-4 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-primary"

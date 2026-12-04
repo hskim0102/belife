@@ -15,10 +15,10 @@ export async function DELETE(
       return NextResponse.json({ error: '유효한 댓글 ID가 아닙니다.' }, { status: 400 })
     }
 
-    const body = await request.json()
-    const { password } = body
+    const body = await request.json().catch(() => null)
+    const password = body?.password
 
-    if (!password) {
+    if (typeof password !== 'string' || !password || password.length > 50) {
       return NextResponse.json({ error: '비밀번호를 입력해주세요.' }, { status: 400 })
     }
 
