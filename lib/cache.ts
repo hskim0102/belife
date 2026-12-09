@@ -1,5 +1,5 @@
 import 'server-only'
-import { unstable_cache } from 'next/cache'
+import { unstable_cache, revalidatePath, revalidateTag } from 'next/cache'
 import { getPublishedMenuPages } from '@/lib/repositories/menuPages'
 import { getAllPrograms } from '@/lib/repositories/programs'
 import { getActivityTagCounts, getBoardTagCounts, getPostBySlug, getPostsPage, type PostsPageParams } from '@/lib/repositories/posts'
@@ -31,47 +31,49 @@ export const postTag = (slug: string) => `post:${slug}`
 /** 글 한 건의 댓글 목록 태그 */
 export const commentsTag = (postId: number) => `comments:${postId}`
 
-/** 관리자가 고치면 태그로 즉시 비우므로 시간 기반 만료는 안전망 정도로 길게 둔다. */
-const HOUR = 3600
+/**
+ * 관리자가 고치면 태그·경로로 즉시 비우므로 시간 기반 만료는 안전망일 뿐이다.
+ * 짧게 두면(예전 1시간) 방문이 조금만 있어도 만료 때마다 재생성이 DB 를 깨워,
+ * Neon 이 하루 종일 잠들지 못했다. 그래서 30일로 둔다.
+ */
+const LONG = 30 * 86400
 
 export const getCachedMenuPages = unstable_cache(getPublishedMenuPages, ['menu-pages'], {
   tags: [CACHE_TAGS.menu],
-  revalidate: HOUR,
+  revalidate: LONG,
 })
 
 export const getCachedPrograms = unstable_cache(getAllPrograms, ['programs'], {
   tags: [CACHE_TAGS.programs],
-  revalidate: HOUR,
+  revalidate: LONG,
 })
 
 export const getCachedActivityTagCounts = unstable_cache(getActivityTagCounts, ['activity-tag-counts'], {
   tags: [CACHE_TAGS.posts],
-  revalidate: HOUR,
+  revalidate: LONG,
 })
 
 export const getCachedActiveNotification = unstable_cache(getActiveNotification, ['active-notification'], {
   tags: [CACHE_TAGS.notification],
-  revalidate: HOUR,
+  revalidate: LONG,
 })
 
 export const getCachedThemeSettings = unstable_cache(getThemeSettings, ['theme-settings'], {
   tags: [CACHE_TAGS.theme],
-  revalidate: HOUR,
+  revalidate: LONG,
 })
 
 export const getCachedBoardTagCounts = unstable_cache(getBoardTagCounts, ['board-tag-counts'], {
   tags: [CACHE_TAGS.posts],
-  revalidate: HOUR,
+  revalidate: LONG,
 })
 
 /** 목록 페이지. 인자(카테고리·태그·페이지·검색어)가 캐시 키에 포함된다. */
 export const getCachedPostsPage = unstable_cache(
   (params: PostsPageParams) => getPostsPage(params),
   ['posts-page'],
-  { tags: [CACHE_TAGS.posts], revalidate: 600 },
+  { tags: [CACHE_TAGS.posts], revalidate: LONG },
 )
-
-const DAY = 86400
 
 /**
  * 게시글 상세. Neon 무료 컴퓨트(월 100 CU-시간)를 다 쓴 원인이 상세 페이지 5,600개를 도는
@@ -80,7 +82,7 @@ const DAY = 86400
 export function getCachedPostBySlug(slug: string) {
   return unstable_cache(() => getPostBySlug(slug), ['post-by-slug', slug], {
     tags: [postTag(slug)],
-    revalidate: DAY,
+    revalidate: LONG,
   })()
 }
 
@@ -88,6 +90,17 @@ export function getCachedPostBySlug(slug: string) {
 export function getCachedComments(postId: number) {
   return unstable_cache(() => getCommentsByPostId(postId), ['comments', String(postId)], {
     tags: [commentsTag(postId)],
-    revalidate: DAY,
+    revalidate: LONG,
   })()
+}
+
+/**
+ * 댓글 작성·삭제 뒤 호출(Route Handler 용). 댓글 목록과 함께 댓글 수가 보이는 화면
+ * (글 목록·홈 공지 패널)도 비운다. 시간 만료가 30일이라 비우지 않으면 댓글 수가 오래 남는다.
+ */
+export function refreshAfterCommentChange(postId: number, category: string) {
+  revalidateTag(commentsTag(postId), { expire: 0 })
+  revalidateTag(CACHE_TAGS.posts, { expire: 0 })
+  revalidatePath('/')
+  revalidatePath(category === 'activity' ? '/news' : `/board/${category}`)
 }

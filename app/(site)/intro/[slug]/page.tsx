@@ -5,7 +5,13 @@ import { getMenuPageBySlug } from '@/lib/repositories/menuPages'
 import { sanitizePostBody } from '@/lib/sanitize'
 
 // 관리자 화면에서 고치면 revalidatePath·updateTag 로 즉시 갱신되므로, 시간 기반 재생성은 길게 둔다.
-export const revalidate = 3600
+export const revalidate = 2592000 // 30일. 관리자 화면에서 고치면 즉시 갱신되므로 시간 만료는 안전망일 뿐이다.
+
+// 빈 배열을 돌려줘야 첫 방문 때 한 번 렌더한 뒤 캐시(ISR)된다. 없으면 요청마다 새로 렌더하며
+// 매번 DB 를 조회했다(빌드 결과 ƒ).
+export function generateStaticParams() {
+  return []
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params

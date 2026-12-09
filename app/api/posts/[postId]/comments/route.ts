@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
 import { createComment, type Comment } from '@/lib/repositories/comments'
-import { getCachedComments, commentsTag } from '@/lib/cache'
+import { getCachedComments, refreshAfterCommentChange } from '@/lib/cache'
 import { getPostById } from '@/lib/repositories/posts'
 import { checkCommentInput } from '@/lib/botGuard'
 
@@ -75,7 +74,7 @@ export async function POST(
       return NextResponse.json({ error: '댓글을 작성할 수 없습니다.' }, { status: 500 })
     }
 
-    revalidateTag(commentsTag(id), { expire: 0 })
+    refreshAfterCommentChange(id, post.category)
     return NextResponse.json(toPublic(comment), { status: 201 })
   } catch (error) {
     console.error('Failed to create comment:', error)
