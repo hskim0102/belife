@@ -178,10 +178,11 @@ export default async function BoardCategoryPage({
                       // 외부(Cloudinary/YouTube) 이미지라 next/image 대신 일반 img 사용
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={cloudinaryUrl(thumbnail, 600)}
+                        src={cloudinaryUrl(thumbnail, cat.fullThumbnail ? 800 : 600)}
                         alt={post.title}
                         loading="lazy"
-                        className="h-48 w-full object-cover"
+                        // 웹진·연례보고·달력: 세로로 긴 표지를 자르지 않고 원래 비율 그대로 전부 보여 준다.
+                        className={cat.fullThumbnail ? 'w-full h-auto' : 'h-48 w-full object-cover'}
                       />
                     ) : (
                       <div className={`h-48 ${gradients[i % gradients.length]} flex items-center justify-center text-5xl opacity-80`}>
