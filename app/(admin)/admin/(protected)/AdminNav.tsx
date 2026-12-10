@@ -28,6 +28,7 @@ const NAV_GROUPS = [
     items: [
       { href: '/admin/hero', label: '메인 배너' },
       { href: '/admin/notifications', label: '팝업 알림' },
+      { href: '/admin/support', label: '후원·참여 문구' },
       { href: '/admin/mission-cards', label: '소명 카드' },
       { href: '/admin/theme', label: '테마 색상' },
     ],

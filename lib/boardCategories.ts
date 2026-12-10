@@ -66,3 +66,11 @@ export function getBoardCategory(key: string): BoardCategoryDef | undefined {
 export function isBoardCategory(key: string): key is BoardCategoryDef['key'] {
   return BOARD_CATEGORY_KEYS.includes(key as BoardCategoryDef['key'])
 }
+
+/**
+ * 글로 저장할 수 있는 분류인지(게시판 전체 + 활동소식). 관리자 글 저장이 이것만 따른다.
+ * 따로 목록을 두면 새 게시판(예: 사무국·자료실)이 빠져 엉뚱한 분류로 저장될 수 있다.
+ */
+export function isPostCategory(key: string): key is PostCategory {
+  return key === 'activity' || isBoardCategory(key)
+}

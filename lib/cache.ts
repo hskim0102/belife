@@ -1,9 +1,8 @@
 import 'server-only'
-import { unstable_cache, revalidatePath, revalidateTag } from 'next/cache'
+import { unstable_cache } from 'next/cache'
 import { getPublishedMenuPages } from '@/lib/repositories/menuPages'
 import { getAllPrograms } from '@/lib/repositories/programs'
 import { getActivityTagCounts, getBoardTagCounts, getPostBySlug, getPostsPage, type PostsPageParams } from '@/lib/repositories/posts'
-import { getCommentsByPostId } from '@/lib/repositories/comments'
 import { getActiveNotification } from '@/lib/repositories/notifications'
 import { getThemeSettings } from '@/lib/repositories/theme'
 
@@ -28,8 +27,6 @@ export const CACHE_TAGS = {
 
 /** 글 한 건의 태그. 수정·삭제 시 그 글만 비운다(전체 posts 태그를 비우면 5,600개가 다시 조회된다). */
 export const postTag = (slug: string) => `post:${slug}`
-/** 글 한 건의 댓글 목록 태그 */
-export const commentsTag = (postId: number) => `comments:${postId}`
 
 /**
  * 관리자가 고치면 태그·경로로 즉시 비우므로 시간 기반 만료는 안전망일 뿐이다.
@@ -84,23 +81,4 @@ export function getCachedPostBySlug(slug: string) {
     tags: [postTag(slug)],
     revalidate: LONG,
   })()
-}
-
-/** 댓글 목록. 작성·삭제 API 가 commentsTag 로 비운다. */
-export function getCachedComments(postId: number) {
-  return unstable_cache(() => getCommentsByPostId(postId), ['comments', String(postId)], {
-    tags: [commentsTag(postId)],
-    revalidate: LONG,
-  })()
-}
-
-/**
- * 댓글 작성·삭제 뒤 호출(Route Handler 용). 댓글 목록과 함께 댓글 수가 보이는 화면
- * (글 목록·홈 공지 패널)도 비운다. 시간 만료가 30일이라 비우지 않으면 댓글 수가 오래 남는다.
- */
-export function refreshAfterCommentChange(postId: number, category: string) {
-  revalidateTag(commentsTag(postId), { expire: 0 })
-  revalidateTag(CACHE_TAGS.posts, { expire: 0 })
-  revalidatePath('/')
-  revalidatePath(category === 'activity' ? '/news' : `/board/${category}`)
 }

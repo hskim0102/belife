@@ -1,10 +1,16 @@
 // components/home/HeroSection.tsx
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSwipe } from '@/lib/useSwipe'
 import { useParallax } from '@/lib/useParallax'
+import {
+  DEFAULT_HERO_SETTINGS,
+  formatBadge,
+  longestLineWidth,
+  type HeroSettings,
+} from '@/lib/heroSettings'
 
 export interface HeroSlideItem {
   src: string
@@ -32,13 +38,51 @@ const fallbackSlides: HeroSlideItem[] = [
   { src: '/banner/3.jpg', alt: '아름다운생명사랑 활동 사진 3' },
 ]
 
-export function HeroSection({ slides: slidesProp }: { slides?: HeroSlideItem[] }) {
+/** 제목이 없을 때의 기본 문구(줄 단위). 글씨 크기 자동 맞춤 계산에도 쓴다. */
+/** renderYear 를 받지 못했을 때(테스트 등) 쓰는 연도 */
+const DEFAULT_RENDER_YEAR = 2026
+const noopSubscribe = () => () => {}
+
+const FALLBACK_TITLE = '존엄한 생명의\n아름다움을\n꽃 피웁니다'
+
+export function HeroSection({
+  slides: slidesProp,
+  settings = DEFAULT_HERO_SETTINGS,
+  renderYear,
+}: {
+  slides?: HeroSlideItem[]
+  settings?: HeroSettings
+  /** 서버가 페이지를 만든 해. 화면이 뜬 뒤 방문자 기기의 연도로 다시 맞춘다. */
+  renderYear?: number
+}) {
   const slides = slidesProp && slidesProp.length > 0 ? slidesProp : fallbackSlides
   const count = slides.length
   const [current, setCurrent] = useState(0)
   const [paused, setPaused] = useState(false)
   // 현재 표시 중인 슬라이드(문구 오버레이에 사용). 인덱스가 잠깐 범위를 벗어나도 안전하게.
   const active = slides[current] ?? slides[0]
+
+  // '{주년}' 은 올해 기준으로 계산한다. 페이지는 길게 캐시되므로 서버가 만든 연도가 해를 넘겨
+  // 남아 있을 수 있어, 화면이 뜬 뒤 방문자 기기의 연도로 한 번 더 맞춘다.
+  // 하이드레이션 중에는 서버 값(renderYear)을, 그 뒤에는 기기 연도를 쓴다.
+  const year = useSyncExternalStore(
+    noopSubscribe,
+    () => new Date().getFullYear(),
+    () => renderYear ?? DEFAULT_RENDER_YEAR,
+  )
+  const badge = formatBadge(settings, year).trim()
+
+  // 제목 글씨 크기: 기본 크기(배율 적용)와 '화면 폭 ÷ 가장 긴 줄 글자 수' 중 작은 값.
+  // 모바일에서 '어린이보건의료사업' 처럼 긴 제목도 관리자가 넣은 줄 그대로 한 줄에 들어간다.
+  const titleText = active?.title || FALLBACK_TITLE
+  // 글자 영역 폭: 모바일은 화면 폭 - 좌우 여백(3rem), 최대 36rem(max-w-xl). 약간 여유(1.04)를 둔다.
+  const perChar = (1 / (Math.max(1, longestLineWidth(titleText)) * 1.04)).toFixed(4)
+  const titleStyle = {
+    '--hero-scale': settings.titleScale / 100,
+    '--hero-fit-sm': `calc(min(100vw - 3rem, 36rem) * ${perChar})`,
+    '--hero-fit-md': `calc(36rem * ${perChar})`,
+    color: settings.titleColor ?? undefined,
+  } as React.CSSProperties
 
   const next = useCallback(
     () => setCurrent(c => (c + 1) % count),
@@ -114,11 +158,16 @@ export function HeroSection({ slides: slidesProp }: { slides?: HeroSlideItem[] }
       >
         <div className="max-w-6xl mx-auto px-6 w-full">
           <div className="max-w-xl">
-            <p className="flex items-center gap-2 text-[11px] font-bold text-primary-accent uppercase tracking-widest mb-4">
-              <span className="inline-block w-5 h-0.5 bg-primary-accent" />
-              창립 23주년 · 의료복지 비영리단체
-            </p>
-            <h1 className="text-5xl md:text-6xl font-black text-white leading-[1.1] mb-5 tracking-tight whitespace-pre-line">
+            {badge && (
+              <p
+                className="flex items-center gap-2 text-[11px] font-bold text-primary-accent uppercase tracking-widest mb-4"
+                style={{ color: settings.badgeColor ?? undefined }}
+              >
+                <span className="inline-block w-5 h-0.5 bg-current" />
+                {badge}
+              </p>
+            )}
+            <h1 className="hero-title font-black text-white leading-[1.1] mb-5 tracking-tight whitespace-pre-line" style={titleStyle}>
               {active?.title ? (
                 multiline(active.title)
               ) : (
@@ -129,7 +178,10 @@ export function HeroSection({ slides: slidesProp }: { slides?: HeroSlideItem[] }
                 </>
               )}
             </h1>
-            <p className="text-white/65 text-base leading-relaxed mb-8">
+            <p
+              className="text-white/65 text-base leading-relaxed mb-8"
+              style={{ color: settings.subtitleColor ?? undefined }}
+            >
               {active?.subtitle ? (
                 multiline(active.subtitle)
               ) : active?.title ? null : (

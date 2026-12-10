@@ -13,6 +13,8 @@ import {
   updateHeroSlideText,
 } from '@/lib/repositories/heroSlides'
 import type { FormState } from './actions'
+import { updateHeroSettings } from '@/lib/repositories/heroSettings'
+import { BADGE_MAX_LENGTH, normalizeColor, normalizeHeroSettings } from '@/lib/heroSettings'
 
 async function requireAuth(): Promise<void> {
   if (!(await isAuthenticated())) {
@@ -104,4 +106,39 @@ export async function moveHeroSlideAction(formData: FormData): Promise<void> {
     refreshHero()
   }
   redirect('/admin/hero')
+}
+
+export interface HeroSettingsFormState {
+  error?: string
+  saved?: boolean
+}
+
+/** 배너 공통 설정(위쪽 문구·창립 연도·제목 크기·글씨 색) 저장 */
+export async function updateHeroSettingsAction(
+  _prev: HeroSettingsFormState,
+  formData: FormData,
+): Promise<HeroSettingsFormState> {
+  await requireAuth()
+
+  const badge = String(formData.get('badge') ?? '').trim()
+  if (badge.length > BADGE_MAX_LENGTH) return { error: `위쪽 문구는 ${BADGE_MAX_LENGTH}자 이내로 입력해 주세요.` }
+  const foundedYear = Number(formData.get('foundedYear'))
+  if (!Number.isInteger(foundedYear) || foundedYear < 1900 || foundedYear > 2100) {
+    return { error: '창립 연도를 올바르게 입력해 주세요.' }
+  }
+  // '기본 색' 을 체크하면 색을 저장하지 않는다(null = 기본).
+  const color = (name: string) => (formData.get(`${name}Default`) ? null : normalizeColor(formData.get(name)))
+
+  await updateHeroSettings(
+    normalizeHeroSettings({
+      badge,
+      foundedYear,
+      titleScale: Number(formData.get('titleScale')),
+      titleColor: color('titleColor'),
+      subtitleColor: color('subtitleColor'),
+      badgeColor: color('badgeColor'),
+    }),
+  )
+  refreshHero()
+  return { saved: true }
 }

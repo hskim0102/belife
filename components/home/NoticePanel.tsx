@@ -66,11 +66,6 @@ export function NoticePanel({ noticePost, newsPost, pressPost }: NoticePanelProp
                     {item.title}
                     {isToday(item.publishedAt) && <span className="ml-1.5 text-[10px] font-bold text-red-500">N</span>}
                   </p>
-                  {(item.commentCount ?? 0) > 0 && (
-                    <span className="flex-shrink-0 text-xs font-semibold text-primary-darker bg-primary-light px-2 py-0.5 rounded">
-                      댓글 {item.commentCount}
-                    </span>
-                  )}
                 </div>
                 <p className="text-xs text-gray-400 mt-0.5">{formatDate(item.publishedAt).replace(/-/g, '.')}</p>
               </Link>

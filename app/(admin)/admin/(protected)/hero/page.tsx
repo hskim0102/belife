@@ -2,13 +2,15 @@ import type { Metadata } from 'next'
 import { getAllHeroSlides } from '@/lib/repositories/heroSlides'
 import { UploadForm } from './UploadForm'
 import { SlideDeleteButton } from './SlideDeleteButton'
+import { HeroSettingsForm } from './HeroSettingsForm'
+import { getHeroSettings } from '@/lib/repositories/heroSettings'
 import { toggleHeroSlideAction, moveHeroSlideAction, updateHeroSlideTextAction } from '../../hero-actions'
 
 export const metadata: Metadata = { title: '메인 배너 관리' }
 export const dynamic = 'force-dynamic'
 
 export default async function AdminHeroPage() {
-  const slides = await getAllHeroSlides()
+  const [slides, heroSettings] = await Promise.all([getAllHeroSlides(), getHeroSettings()])
   const publishedCount = slides.filter(s => s.published).length
 
   return (
@@ -21,10 +23,16 @@ export default async function AdminHeroPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 items-start">
-        {/* Upload */}
-        <div>
-          <h2 className="text-sm font-bold text-gray-700 mb-2">새 슬라이드 추가</h2>
-          <UploadForm />
+        {/* Upload + 공통 설정 */}
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-sm font-bold text-gray-700 mb-2">배너 공통 설정</h2>
+            <HeroSettingsForm settings={heroSettings} />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-gray-700 mb-2">새 슬라이드 추가</h2>
+            <UploadForm />
+          </div>
         </div>
 
         {/* List */}

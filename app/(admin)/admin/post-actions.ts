@@ -7,15 +7,18 @@ import { isAuthenticated } from '@/lib/auth'
 import { createPost, updatePost, deletePost, getPostById, type PostInput } from '@/lib/repositories/posts'
 import { sanitizePostBody } from '@/lib/sanitize'
 import type { Post } from '@/lib/types'
+import { isPostCategory } from '@/lib/boardCategories'
 import type { FormState } from './actions'
 
-const VALID_CATEGORIES: Post['category'][] = [
-  'notice', 'activity', 'photo', 'webzine', 'video', 'intro', 'press', 'award', 'calendar', 'report',
-]
-
-function parseCategory(value: FormDataEntryValue | null): Post['category'] {
+/**
+ * 저장할 수 있는 분류: 게시판 전체(boardCategories) + 활동소식.
+ * 예전에는 목록을 따로 적어 두어 사무국(office)·자료실(archive)이 빠져 있었고, 목록에 없는 값은
+ * 말없이 공지사항으로 바뀌었다. 그래서 사무국 글이 공지사항(누구나 열람)으로 올라갔다.
+ * 이제 게시판 정의 하나만 따르고, 모르는 값은 저장하지 않고 오류로 돌려준다.
+ */
+function parseCategory(value: FormDataEntryValue | null): Post['category'] | null {
   const v = String(value ?? '')
-  return (VALID_CATEGORIES as string[]).includes(v) ? (v as Post['category']) : 'notice'
+  return isPostCategory(v) ? v : null
 }
 
 function plainText(html: string): string {
@@ -25,6 +28,7 @@ function plainText(html: string): string {
 function parseInput(formData: FormData): (PostInput & { category: Post['category'] }) | { error: string } {
   const title = String(formData.get('title') ?? '').trim()
   const category = parseCategory(formData.get('category'))
+  if (!category) return { error: '게시판 분류를 다시 선택해 주세요.' }
   const rawBody = String(formData.get('body') ?? '')
   const body = sanitizePostBody(rawBody)
   const publishedAt = String(formData.get('publishedAt') ?? '').trim()
@@ -103,9 +107,17 @@ export async function updatePostAction(_prev: FormState, formData: FormData): Pr
   const parsed = parseInput(formData)
   if ('error' in parsed) return parsed
 
+  const before = await getPostById(id)
+  if (!before) return { error: '존재하지 않는 게시물입니다.' }
+
   const updated = await updatePost(id, parsed)
   if (!updated) return { error: '존재하지 않는 게시물입니다.' }
 
+  // 분류를 바꾸면 주소(slug)도 새 분류로 바뀐다. 예전 주소의 캐시(공개 페이지·글 데이터)를
+  // 함께 비워야 공지사항 → 사무국으로 옮긴 글이 예전 공개 주소에 남지 않는다.
+  if (before.category !== updated.category || before.slug !== updated.slug) {
+    refresh(before.category, before.slug)
+  }
   refresh(updated.category, updated.slug)
   redirect(adminPath(updated.category))
 }

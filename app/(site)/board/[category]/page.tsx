@@ -9,7 +9,6 @@ import { formatDate } from '@/lib/utils'
 import { cloudinaryUrl } from '@/lib/cloudinary'
 import { PageHero } from '@/components/ui/PageHero'
 import { BoardListFooter } from '@/components/board/BoardListFooter'
-import { CommentCount } from '@/components/board/CommentCount'
 import { BoardNav } from '@/components/board/BoardNav'
 
 // 관리자 화면에서 고치면 revalidatePath·updateTag 로 즉시 갱신되므로, 시간 기반 재생성은 길게 둔다.
@@ -158,7 +157,6 @@ export default async function BoardCategoryPage({
                 >
                   <span className="flex-1 min-w-0 truncate font-medium text-gray-900">{post.title}</span>
                   <div className="shrink-0 flex items-center gap-3">
-                    <CommentCount count={post.commentCount} className="text-xs font-semibold text-primary-darker bg-primary-light px-2 py-0.5 rounded" />
                     <span className="text-sm text-gray-400 w-24 text-right">
                       {formatDate(post.publishedAt)}
                     </span>
@@ -193,7 +191,6 @@ export default async function BoardCategoryPage({
                     <div className="p-5 flex flex-col flex-1">
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <span className="text-xs text-gray-400">{formatDate(post.publishedAt)}</span>
-                        <CommentCount count={post.commentCount} className="text-xs font-semibold text-primary-darker bg-primary-light px-2 py-0.5 rounded whitespace-nowrap" />
                       </div>
                       <h2 className="font-bold text-[15px] text-gray-900 leading-snug line-clamp-2">{post.title}</h2>
                       {post.excerpt && (

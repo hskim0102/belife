@@ -1,7 +1,7 @@
-// 봇·스팸 요청을 DB 에 닿기 전에 거르는 규칙 모음. proxy.ts 와 댓글 API 가 쓴다.
+// 봇 요청을 DB 에 닿기 전에 거르는 규칙 모음. proxy.ts 가 쓴다.
 //
 // 여기 함수는 DB·네트워크를 쓰지 않는다(요청 헤더·주소만 보고 판단).
-// 캐시는 "같은 주소"만 막아 주므로, 봇이 매번 다른 주소(없는 글, 랜덤 검색어, 랜덤 댓글 번호)로
+// 캐시는 "같은 주소"만 막아 주므로, 봇이 매번 다른 주소(없는 글, 랜덤 검색어)로
 // 오면 그때마다 Neon 이 깨어난다. 그런 요청을 앞단에서 끊는 것이 목적이다.
 
 import { isBoardCategory } from './boardCategories'
@@ -61,11 +61,6 @@ export function isKnownBoardCategory(key: string): boolean {
 /** 목록 ?page= 상한. 가장 큰 게시판(사진 2,200여 건 / 12개씩)도 200쪽 안쪽이다. */
 export const MAX_LIST_PAGE = 500
 
-/** DB id(양의 정수, int4 범위) 형식인지. */
-export function isValidId(value: string): boolean {
-  return /^[1-9][0-9]{0,8}$/.test(value)
-}
-
 /** 요청 IP. Vercel 은 x-real-ip / x-forwarded-for 를 채운다. */
 export function clientIp(headers: Headers): string {
   return (
@@ -106,51 +101,4 @@ export class RateLimiter {
     // 그래도 가득 차 있으면(대량 IP 공격) 통째로 비워 메모리를 지킨다.
     if (this.hits.size >= this.maxKeys) this.hits.clear()
   }
-}
-
-// ── 댓글 작성 검사 ──────────────────────────────────────────────────────
-/** 숨김 입력칸 이름. 사람은 보지 못해 비워 두고, 폼을 통째로 채우는 봇은 값을 넣는다. */
-export const HONEYPOT_FIELD = 'website'
-/** 폼을 연 뒤 이 시간보다 빨리 제출하면 봇으로 본다. */
-export const MIN_FILL_MS = 3000
-
-export const COMMENT_LIMITS = { author: 30, email: 100, content: 2000, password: 50 } as const
-
-export interface CommentInput {
-  author?: unknown
-  email?: unknown
-  content?: unknown
-  password?: unknown
-  [HONEYPOT_FIELD]?: unknown
-  /** 폼을 연 뒤 제출까지 걸린 시간(ms). 브라우저가 자기 시계로 잰 경과 시간이라 서버와 시계가 달라도 맞다. */
-  elapsedMs?: unknown
-}
-
-/**
- * 댓글 본문을 DB 조회 전에 검사. 문제가 있으면 사용자에게 보여 줄 메시지, 봇이면 'bot', 통과면 null.
- */
-export function checkCommentInput(body: CommentInput): string | 'bot' | null {
-  if (body[HONEYPOT_FIELD]) return 'bot'
-  // 시각(타임스탬프)을 보내 서버 시계와 비교하면, 사용자 PC 시계가 몇 초만 어긋나도
-  // 봇을 놓치거나(늦은 시계) 사람을 막는다(빠른 시계). 그래서 경과 시간만 받는다.
-  const elapsed = Number(body.elapsedMs)
-  if (!Number.isFinite(elapsed) || elapsed < MIN_FILL_MS) return 'bot'
-
-  const { author, email, content, password } = body
-  if (
-    typeof author !== 'string' || typeof email !== 'string' ||
-    typeof content !== 'string' || typeof password !== 'string' ||
-    !author.trim() || !email.trim() || !content.trim() || !password.trim()
-  ) {
-    return '필수 필드를 모두 입력해주세요.'
-  }
-  if (author.length > COMMENT_LIMITS.author) return `이름은 ${COMMENT_LIMITS.author}자 이내로 입력해주세요.`
-  if (email.length > COMMENT_LIMITS.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    return '이메일 형식이 올바르지 않습니다.'
-  }
-  if (content.length > COMMENT_LIMITS.content) return `댓글은 ${COMMENT_LIMITS.content}자 이내로 입력해주세요.`
-  if (password.length > COMMENT_LIMITS.password) return '비밀번호가 너무 깁니다.'
-  // 링크를 여러 개 붙인 글은 스팸으로 본다.
-  if ((content.match(/https?:\/\//gi) ?? []).length > 2) return '링크는 2개까지만 넣을 수 있습니다.'
-  return null
 }

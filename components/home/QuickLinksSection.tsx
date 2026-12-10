@@ -13,21 +13,21 @@ interface QuickLink {
 const links: QuickLink[] = [
   {
     icon: '💚',
-    title: '후원하기 안내',
+    title: '후원하기',
     sub: '매월 이어지는 따뜻한 나눔으로 안정적인 돌봄을 전해 주세요.',
     href: '/support',
   },
   {
     icon: '🧾',
-    title: '기부금영수증',
+    title: '기부영수증',
     sub: '연말정산·세액공제를 위한 기부금영수증을 발급해 드립니다.',
     href: '/support#receipt',
   },
   {
-    icon: '🤝',
-    title: '봉사활동 신청',
-    sub: '아이들의 건강한 성장을 위해 따뜻한 손길을 나누어 주세요.',
-    href: '/support#volunteer',
+    icon: '📰',
+    title: '웹진보기',
+    sub: '아름다운생명사랑의 활동 이야기를 웹진으로 만나보세요.',
+    href: '/board/webzine',
   },
   {
     icon: '📊',
@@ -51,7 +51,7 @@ export function QuickLinksSection() {
               <Link
                 href={item.href}
                 className={[
-                  'group relative flex h-full flex-col rounded-2xl p-3 sm:p-6 shadow-md transition-all hover:-translate-y-0.5 hover:shadow-xl',
+                  'group relative flex h-full flex-col rounded-2xl px-1.5 py-3 sm:p-6 shadow-md transition-all hover:-translate-y-0.5 hover:shadow-xl',
                   'items-center text-center sm:items-stretch sm:text-left',
                   featured
                     ? 'bg-gradient-to-br from-primary to-primary-dark text-white shadow-primary/30 hover:shadow-primary/40'
@@ -65,7 +65,8 @@ export function QuickLinksSection() {
 
                 <h3
                   className={[
-                    'font-black leading-tight text-xs sm:text-lg',
+                    // 모바일: 좁은 카드에서도 제목이 한 줄로 보이게 줄바꿈을 막고 화면 폭에 맞춰 글씨를 줄인다.
+                    'font-black leading-tight whitespace-nowrap text-[min(0.75rem,3.6vw)] sm:whitespace-normal sm:text-lg',
                     featured ? 'text-white' : 'text-primary-dark',
                   ].join(' ')}
                 >

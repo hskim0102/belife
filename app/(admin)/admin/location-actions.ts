@@ -49,9 +49,9 @@ export async function updateLocationAction(
     }
   }
 
-  // 새 약도 이미지를 올렸을 때만 교체하고, 아니면 기존 이미지를 유지한다.
+  // 새 약도 이미지를 올렸으면 교체, '이미지 삭제'를 눌렀으면 비우고, 아니면 기존 이미지를 유지한다.
   const current = await getLocationSettings()
-  let mapImage = current.mapImage
+  let mapImage = formData.get('removeMapImage') === '1' ? '' : current.mapImage
   const file = formData.get('mapImageFile')
   if (file instanceof File && file.size > 0) {
     try {

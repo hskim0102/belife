@@ -26,7 +26,7 @@ export interface LocationSettings {
   transitBody: string
   /** 자동차 안내 (HTML) */
   carBody: string
-  /** 약도 이미지 URL */
+  /** 약도 이미지 URL. 빈 문자열이면 약도를 삭제한 상태(페이지에서 약도 구역을 감춘다) */
   mapImage: string
   /** 약도 이미지 대체 텍스트 */
   mapImageAlt: string
@@ -64,6 +64,12 @@ function pick(value: string | null | undefined, fallback: string): string {
   return v ? v : fallback
 }
 
+/**
+ * 약도를 '삭제'했다는 표시. 빈 값(NULL)은 기본 약도로 폴백하므로, 삭제는 따로 구분해 저장한다.
+ * 화면에는 빈 문자열(mapImage === '')로 넘겨 약도 구역을 감춘다.
+ */
+const MAP_IMAGE_REMOVED = 'none'
+
 function toSettings(row: LocationRow): LocationSettings {
   return {
     heroSubtitle: pick(row.hero_subtitle, DEFAULT_LOCATION.heroSubtitle),
@@ -72,7 +78,7 @@ function toSettings(row: LocationRow): LocationSettings {
     mapEmbed: pick(row.map_embed, DEFAULT_LOCATION.mapEmbed),
     transitBody: pick(row.transit_body, DEFAULT_LOCATION.transitBody),
     carBody: pick(row.car_body, DEFAULT_LOCATION.carBody),
-    mapImage: pick(row.map_image, DEFAULT_LOCATION.mapImage),
+    mapImage: row.map_image?.trim() === MAP_IMAGE_REMOVED ? '' : pick(row.map_image, DEFAULT_LOCATION.mapImage),
     mapImageAlt: pick(row.map_image_alt, DEFAULT_LOCATION.mapImageAlt),
   }
 }
@@ -112,7 +118,7 @@ export async function updateLocationSettings(input: LocationSettings): Promise<v
       input.mapEmbed,
       input.transitBody,
       input.carBody,
-      input.mapImage,
+      input.mapImage || MAP_IMAGE_REMOVED,
       input.mapImageAlt,
     ],
   )

@@ -14,14 +14,7 @@ interface PostRow extends QueryResultRow {
   excerpt: string | null
   body: string | null
   tags: string[] | null
-  comment_count?: number
 }
-
-/**
- * 목록용 댓글 수. 예전에는 화면이 카드마다 /api/posts/:id/comments 를 따로 불러 세었는데
- * (첫 화면만 18번), 목록 쿼리에 함께 실어 DB 왕복을 한 번으로 줄인다.
- */
-const COMMENT_COUNT = `(SELECT count(*)::int FROM comments c WHERE c.post_id = posts.id) AS comment_count`
 
 function toPost(row: PostRow): Post {
   return {
@@ -34,7 +27,6 @@ function toPost(row: PostRow): Post {
     excerpt: row.excerpt,
     body: row.body,
     tags: row.tags ?? [],
-    ...(row.comment_count !== undefined ? { commentCount: row.comment_count } : {}),
   }
 }
 
@@ -46,7 +38,7 @@ export async function getRecentPosts(
   const where = categories?.length ? `WHERE category = ANY($2)` : ''
   const args: unknown[] = categories?.length ? [safeLimit, categories] : [safeLimit]
   const rows = await query<PostRow>(
-    `SELECT id, slug, title, category, published_at, thumbnail, excerpt, NULL::text AS body, tags, ${COMMENT_COUNT}
+    `SELECT id, slug, title, category, published_at, thumbnail, excerpt, NULL::text AS body, tags
        FROM posts
        ${where}
        ORDER BY published_at DESC
@@ -157,7 +149,7 @@ export async function getPostsPage(params: PostsPageParams = {}): Promise<PostsP
   const fetchPage = (offset: number) =>
     query<PostRow & { total: number }>(
       `SELECT id, slug, title, category, published_at, thumbnail, excerpt, ${bodySelect}, tags,
-              ${COMMENT_COUNT}, count(*) OVER ()::int AS total
+              count(*) OVER ()::int AS total
          FROM posts ${where}
          ORDER BY published_at DESC
          LIMIT $${args.length + 1} OFFSET $${args.length + 2}`,
@@ -303,11 +295,30 @@ export async function createPost(input: PostInput): Promise<Post> {
   return toPost(row)
 }
 
+/**
+ * 글 수정. 분류가 바뀌면 slug 도 '<새 분류>-…' 로 새로 만든다.
+ * 공개 주소와 봇 차단(proxy.ts)이 'slug 접두어 = 분류' 를 전제로 하므로, 그대로 두면
+ * 옮긴 글이 새 게시판 주소에서 열리지 않는다.
+ */
 export async function updatePost(id: number, input: PostInput): Promise<Post | null> {
+  const current = await queryOne<{ category: string; slug: string }>(
+    `SELECT category, slug FROM posts WHERE id = $1`,
+    [id],
+  )
+  if (!current) return null
+  let slug = current.slug
+  if (current.category !== input.category) {
+    slug = generateSlug(input.category)
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const existing = await queryOne<{ id: number }>(`SELECT id FROM posts WHERE slug = $1`, [slug])
+      if (!existing) break
+      slug = generateSlug(input.category)
+    }
+  }
   const row = await queryOne<PostRow>(
     `UPDATE posts
         SET title = $2, category = $3, published_at = $4,
-            thumbnail = $5, excerpt = $6, body = $7, tags = $8
+            thumbnail = $5, excerpt = $6, body = $7, tags = $8, slug = $9
       WHERE id = $1
       RETURNING ${POST_COLUMNS}`,
     [
@@ -319,6 +330,7 @@ export async function updatePost(id: number, input: PostInput): Promise<Post | n
       input.excerpt,
       input.body,
       input.tags,
+      slug,
     ],
   )
   return row ? toPost(row) : null
