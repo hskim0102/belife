@@ -15,6 +15,8 @@ const BLOCKED_UA = new RegExp(
     // SEO 분석 크롤러
     'AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'BLEXBot', 'DataForSeoBot', 'Barkrowler',
     'serpstatbot', 'SeekportBot', 'MegaIndex', 'Seznam', 'PetalBot', 'Bytespider', 'Baiduspider',
+    // SERankingBacklinksBot: 하루 1천 회, 약 15초 간격으로 글을 훑어 Neon 이 잠들지 못했다.
+    'SERanking',
     // AI 학습·수집
     // meta-webindexer 는 Meta AI 검색용 수집기(링크 미리보기 facebookexternalhit 와 별개). Vercel 이
     // '검증된 봇'으로 분류해 AI Bots 차단에 안 걸리고, 하루 8천 회 넘게 글을 훑었다.
@@ -33,6 +35,7 @@ const BLOCKED_UA = new RegExp(
 export const ROBOTS_BLOCKED_AGENTS = [
   'GPTBot', 'ClaudeBot', 'anthropic-ai', 'CCBot', 'Amazonbot', 'meta-externalagent', 'meta-webindexer', 'PerplexityBot',
   'Bytespider', 'Baiduspider', 'AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'PetalBot', 'BLEXBot', 'DataForSeoBot',
+  'SERankingBacklinksBot',
 ]
 
 /** User-Agent 가 비었거나 차단 목록에 있으면 true. */
