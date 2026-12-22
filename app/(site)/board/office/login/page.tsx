@@ -27,10 +27,6 @@ export default async function OfficeLoginPage({
         <div className="max-w-md mx-auto">
           <p className="text-sm text-gray-500 leading-relaxed mb-5">
             사무국 게시판은 내부 자료 공간입니다. 열람 비밀번호를 입력해 주세요.
-            <br />
-            <span className="text-gray-400">
-              별도 열람 비밀번호(OFFICE_PASSWORD)를 정하지 않았다면 관리자 비밀번호로 들어갑니다.
-            </span>
           </p>
           <OfficeLoginForm next={safeNext} />
           <div className="mt-6 text-center">

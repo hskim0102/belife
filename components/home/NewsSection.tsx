@@ -25,7 +25,8 @@ export function NewsSection({
   pressPost: Post[]
 }) {
   return (
-    <section className="bg-gradient-to-b from-cream to-cream-deep pt-14">
+    // overflow-x-clip: 오른쪽에서 들어오는 등장 효과가 시작 위치에서 화면 폭을 넘겨 가로 스크롤이 생기는 것을 막는다.
+    <section className="bg-gradient-to-b from-cream to-cream-deep pt-14 overflow-x-clip">
       <SectionDivider className="px-6" />
       <div className="max-w-6xl mx-auto mt-10 grid grid-cols-1 lg:grid-cols-[3fr_2fr]">
         {/* Left: Story cards — 왼쪽에서 밀려 들어온다 */}

@@ -3,6 +3,12 @@
 import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { usePathname } from 'next/navigation'
 
+/**
+ * 데스크톱 메뉴로 바뀌는 화면 폭(px). Header 의 Tailwind `xl:` 클래스와 같은 값이어야 한다.
+ * 로고·메뉴·버튼이 모두 들어가려면 약 1,150px 이 필요해, 그보다 좁은 태블릿은 햄버거 메뉴를 쓴다.
+ */
+export const DESKTOP_MIN_WIDTH = 1280
+
 interface NavMenuContextValue {
   /** 모바일 드롭다운 열림 상태 */
   mobileOpen: boolean
@@ -31,7 +37,7 @@ export function NavMenuProvider({ children }: { children: ReactNode }) {
 
   // 햄버거와 동일하게: 데스크톱이면 메가메뉴, 모바일이면 모바일 메뉴를 연다.
   const openFullMenu = () => {
-    const isDesktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
+    const isDesktop = typeof window !== 'undefined' && window.matchMedia(`(min-width: ${DESKTOP_MIN_WIDTH}px)`).matches
     if (isDesktop) setDesktopOpen(true)
     else setMobileOpen(true)
   }

@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { useState, useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { BOARD_CATEGORIES } from '@/lib/boardCategories'
-import { useNavMenu } from './NavMenuContext'
+import { DESKTOP_MIN_WIDTH, useNavMenu } from './NavMenuContext'
 
 interface NavChild {
   label: string
@@ -37,8 +37,8 @@ function buildNavItems(
     {
       label: '사업 소개',
       href: '/programs',
-      // 등록된 사업 목록을 그대로 펼친다. (조회 실패 등으로 비면 전체 사업 링크로 대체)
-      children: programPages.length ? programPages : [{ label: '전체 사업', href: '/programs' }],
+      // 터치 기기에서는 상위 메뉴를 탭하면 이동하지 않고 펼쳐지므로, 대표 페이지 링크를 첫 줄에 둔다.
+      children: [{ label: '전체 사업', href: '/programs' }, ...programPages],
     },
     {
       label: '활동소식',
@@ -105,6 +105,9 @@ export function Header({
   } = useNavMenu()
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const pathname = usePathname()
+  const navRef = useRef<HTMLElement>(null)
+  /** 상위 메뉴를 마지막으로 누른 수단. Safari 의 click 이벤트에는 pointerType 이 없을 수 있어 따로 기억한다. */
+  const pressedWith = useRef<string | null>(null)
 
   const isActive = (href: string) => {
     const base = href.split('?')[0]
@@ -117,6 +120,23 @@ export function Header({
     setPrevPath(pathname)
     setOpenMenu(null)
   }
+
+  // 열린 서브메뉴는 바깥을 누르거나 ESC 키로 닫는다. (터치 기기에는 '마우스가 벗어남'이 없다)
+  useEffect(() => {
+    if (!openMenu) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (!navRef.current?.contains(e.target as Node)) setOpenMenu(null)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [openMenu])
 
   /**
    * 메뉴(전체메뉴·모바일 메뉴)가 열려 있는 동안 ESC 키로 닫고 배경 스크롤을 막는다.
@@ -143,13 +163,13 @@ export function Header({
   }, [overlayOpen])
 
   /**
-   * 모바일 메뉴를 연 채 화면이 데스크톱 폭이 되면 패널은 CSS(md:hidden)로 사라지는데
+   * 모바일 메뉴를 연 채 화면이 데스크톱 폭이 되면 패널은 CSS(xl:hidden)로 사라지는데
    * 상태는 열린 채라 배경 스크롤만 잠긴 상태로 남는다. 폭이 바뀌면 같이 닫는다.
    */
   useEffect(() => {
     if (!menuOpen) return
     const closeOnDesktop = () => {
-      if (window.innerWidth >= 768) setMenuOpen(false)
+      if (window.innerWidth >= DESKTOP_MIN_WIDTH) setMenuOpen(false)
     }
     window.addEventListener('resize', closeOnDesktop)
     return () => window.removeEventListener('resize', closeOnDesktop)
@@ -167,7 +187,7 @@ export function Header({
           <Image src="/logo.svg" alt="아름다운생명사랑" width={514} height={88} className="h-12 w-auto" priority />
         </Link>
 
-        <nav className="hidden md:flex items-stretch h-full">
+        <nav ref={navRef} className="hidden xl:flex items-stretch h-full">
           {navItems.map(item => {
             const active = isActive(item.href)
             const hasChildren = !!item.children?.length
@@ -176,12 +196,32 @@ export function Header({
               <div
                 key={item.href}
                 className="relative flex items-stretch"
-                onMouseEnter={() => hasChildren && setOpenMenu(item.href)}
-                onMouseLeave={() => setOpenMenu(null)}
+                // 마우스일 때만 올려서 연다. 터치에서도 열면 iPad 가 '아직 올라가 있는 상태'로 기억해,
+                // 하위 페이지로 이동한 뒤 같은 메뉴를 다시 탭할 때 펼쳐지지 않고 바로 이동해 버린다.
+                onPointerEnter={e => {
+                  if (e.pointerType === 'mouse' && hasChildren) setOpenMenu(item.href)
+                }}
+                onPointerLeave={e => {
+                  if (e.pointerType === 'mouse') setOpenMenu(null)
+                }}
               >
                 <Link
                   href={item.href}
-                  onClick={() => setOpenMenu(null)}
+                  aria-expanded={hasChildren ? isOpen : undefined}
+                  onPointerDown={e => {
+                    pressedWith.current = e.pointerType
+                  }}
+                  onClick={e => {
+                    const pointer = pressedWith.current
+                    pressedWith.current = null
+                    // 터치(펜 포함)로 누르면 이동하지 않고 하위 메뉴를 여닫는다. 마우스·키보드는 그대로 이동한다.
+                    if (hasChildren && (pointer === 'touch' || pointer === 'pen')) {
+                      e.preventDefault()
+                      setOpenMenu(isOpen ? null : item.href)
+                    } else {
+                      setOpenMenu(null)
+                    }
+                  }}
                   className={`flex items-center gap-1 px-4 text-base font-semibold whitespace-nowrap border-b-2 -mb-[2px] transition-colors ${
                     active || isOpen
                       ? 'text-primary-darker border-primary-darker'
@@ -224,7 +264,7 @@ export function Header({
           })}
         </nav>
 
-        <div className="hidden md:flex items-center gap-2">
+        <div className="hidden xl:flex items-center gap-2">
           <button
             type="button"
             className={`flex items-center justify-center w-11 h-11 rounded-lg border transition-colors ${
@@ -254,9 +294,10 @@ export function Header({
         </div>
 
         <button
-          className="md:hidden p-2 text-gray-600 rounded hover:bg-gray-50 transition-colors"
+          className="xl:hidden p-2 text-gray-600 rounded hover:bg-gray-50 transition-colors"
           onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="메뉴 열기"
+          aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'}
+          aria-expanded={menuOpen}
         >
           {menuOpen ? (
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -273,7 +314,7 @@ export function Header({
       {menuOpen && (
         <div
           ref={mobilePanelRef}
-          className="md:hidden border-t border-gray-100 bg-white px-4 py-3 flex flex-col gap-1 overflow-y-auto overscroll-contain"
+          className="xl:hidden border-t border-gray-100 bg-white px-4 py-3 flex flex-col gap-1 overflow-y-auto overscroll-contain"
         >
           {navItems.map(item => {
             const active = isActive(item.href)
@@ -320,14 +361,14 @@ export function Header({
         <>
           {/* 헤더 아래 영역 클릭 시 닫기 (투명) */}
           <div
-            className="hidden md:block fixed inset-0 top-[78px] z-40"
+            className="hidden xl:block fixed inset-0 top-[78px] z-40"
             onClick={() => setAllMenuOpen(false)}
             aria-hidden="true"
           />
           {/* 헤더 바로 아래로 펼쳐지는 패널 */}
           <div
             ref={megaPanelRef}
-            className="hidden md:block absolute top-full inset-x-0 z-50 bg-white border-t border-gray-100 shadow-xl overflow-y-auto overscroll-contain"
+            className="hidden xl:block absolute top-full inset-x-0 z-50 bg-white border-t border-gray-100 shadow-xl overflow-y-auto overscroll-contain"
           >
             <div
               className="max-w-6xl mx-auto px-6 py-10 grid gap-x-6"
